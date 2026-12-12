@@ -1,0 +1,47 @@
+@page{size:A4;margin:0}
+*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+:root{--blue:#0b477b;--teal:#00786f;--ink:#183650;--dim:#506c80;--line:#cadce4}
+body{margin:0;color:var(--ink);font-family:'Microsoft YaHei','Noto Sans CJK SC',sans-serif;font-variant-numeric:tabular-nums}
+section{position:relative;width:210mm;height:296.9mm;padding:0 18mm;break-after:page}
+section:last-child{break-after:auto}
+header,footer{display:flex;align-items:center;justify-content:space-between;color:var(--dim);font-size:12px;letter-spacing:.6px}
+header{height:22mm;padding-top:5mm;border-bottom:1px solid var(--line)}
+header b{color:var(--blue);font-size:13px}
+header b:before,.mark:before{display:inline-block;content:'';width:21px;height:6px;margin:0 9px 2px 0;background:var(--teal)}
+header span{color:var(--teal);font-weight:700}
+footer{position:absolute;bottom:8.5mm;left:18mm;right:18mm;border-top:1px solid var(--line);padding-top:3mm;font-size:11px}
+footer span{font:700 12px Arial;color:var(--blue)}
+article{--scale:1;font-size:calc(16px * var(--scale));display:flow-root;line-height:1.76;text-align:justify}
+h1,h2,h3{text-align:left;text-wrap:balance}
+h2{font-size:1.57em;letter-spacing:-.4px;line-height:1.38;color:var(--blue);margin:.96em 0 .58em}
+h3{font-size:1.13em;color:var(--teal);line-height:1.45;margin:1em 0 .45em}
+p{margin:.72em 0}strong{color:var(--blue)}
+a{color:#005e83;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+code{font-family:Consolas,monospace;color:#005d69;font-size:.95em}
+ul,ol{padding-left:1.45em;margin:.7em 0}
+li{padding-left:.25em;margin:.42em 0}li::marker{font-weight:bold;color:var(--teal)}
+table{border-collapse:collapse;width:100%;font-size:.885em;line-height:1.52;margin:1.1em 0;text-align:left;border-bottom:1px solid var(--line)}
+th,td{padding:.52em .66em}th{background:#104877;color:#fff;font-weight:600}
+tr:nth-child(even) td{background:#eff6f8}td:first-child{color:var(--blue);font-weight:600;white-space:nowrap}
+blockquote{background:#eaf6f4;border-left:3.5px solid var(--teal);padding:.68em 1em;margin:1em 0 0;font-size:.95em}
+blockquote p{margin:0}
+figure{margin:1.1em 0 1.05em;text-align:center}
+figure img{display:block;max-width:100%;height:auto;width:100%;max-height:calc(98mm * var(--scale));object-fit:contain;margin:auto}
+figcaption{text-align:left;font-size:.8em;color:var(--dim);line-height:1.55;margin:.6em 0 0;padding-top:.5em;border-top:1px solid #dce7ed}
+#p2 li{margin:.75em 0}#p2 table td{padding:.76em .8em;white-space:normal}#p2 table td:first-child{width:33%}#p2 table td:last-child{white-space:nowrap;color:var(--teal);font-weight:700}
+#p2 li strong{color:var(--teal)}
+#p6 figure:first-of-type img{max-height:calc(69mm * var(--scale))}#p7 img{max-height:calc(86mm * var(--scale))}
+#p3 img{max-height:calc(115mm * var(--scale))}#p4 img{max-height:calc(110mm * var(--scale))}
+#p5 img{max-height:calc(55mm * var(--scale))}#p11 img{max-height:calc(66mm * var(--scale))}
+#p12 img{max-height:calc(70mm * var(--scale))}#p13 img{max-height:calc(85mm * var(--scale))}
+#p14 img{max-height:calc(122mm * var(--scale));border:1px solid #dce7ed;background:#f6f9fc}
+#p15 ul{font-size:.9em}#p15 h2:not(:first-child){font-size:1.23em;color:var(--teal);margin-top:1.2em}
+.cover{background:linear-gradient(145deg,#092b52,#083f67 65%,#085358);color:white;padding-top:20mm;isolation:isolate}
+.cover:before{content:'';position:absolute;z-index:-1;inset:88mm 0 34mm 19mm;background:url('figures/cover-network.png') center/contain no-repeat;opacity:.94}
+.cover:after{position:absolute;content:'';inset:0 0 auto 0;height:3.2mm;background:linear-gradient(to right,#43d7bc 0 22%,#73badd 22% 75%,#fbba63 75%)}
+.mark{font-weight:600;font-size:15px;letter-spacing:1.3px;color:#dcefff}.mark:before{background:#52d5ba}
+.cover h1{font-size:46px;letter-spacing:1px;margin:20mm 0 3mm;line-height:1.38}
+.cover h2{font-weight:400;font-size:25px;color:#c0e5f6;margin:0;letter-spacing:1.4px}
+.cover p{font-size:16px;position:absolute;bottom:24mm;left:18mm;right:18mm;padding-top:4mm;border-top:1px solid #6596ac;line-height:1.95;margin:0}
+.cover p:last-child{bottom:12mm;border:0;padding:0;color:#b8dbea;font-size:14px}
+.cover strong,.cover a{color:#fff}.cover a{color:#8af5dd;font-family:Consolas,monospace;font-size:16px}

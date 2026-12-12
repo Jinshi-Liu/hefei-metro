@@ -1,8 +1,15 @@
-# 合肥地铁｜换乘消融实验
+# 合肥轨道交通的换乘可达性
+
+中国科学技术大学 · 复杂系统分析课程项目 · 第 2 组
+
+**[项目报告 PDF](docs/report/项目报告.pdf) · [图文版 Markdown](docs/report/项目报告.md) · [答辩 PPT](docs/ustcbeamer-2.2.2/合肥地铁换乘可达性_答辩.pptx) · [离线互动地图](results/flow_map.html)**
+
+报告以站内换乘中断、末班车衔接、分时客流为主线。第 2 页汇总答辩后修改，第 13 页对比等权和按出行量加权的中断损失，第 14 页说明如何操作互动地图。
 
 **如果事故导致一座或多座车站暂时不能换乘，但列车仍正常运行，哪些行程会走不通，哪些还能到但要多花时间？**
 
-- **课程答辩（USTC Beamer）**：[PowerPoint 放映版](docs/ustcbeamer-2.2.2/合肥地铁换乘可达性_答辩.pptx) · [矢量 PDF](docs/ustcbeamer-2.2.2/合肥地铁换乘可达性_答辩.pdf) · [可编辑母稿](docs/ustcbeamer-2.2.2/main.tex) · [20 分钟汇报与复核说明](docs/ustcbeamer-2.2.2/汇报说明.md)。
+- **课程答辩（USTC Beamer）**：[幻灯片 PDF](docs/ustcbeamer-2.2.2/合肥地铁换乘可达性_答辩.pdf) · [可编辑母稿](docs/ustcbeamer-2.2.2/main.tex) · [20 分钟汇报与复核说明](docs/ustcbeamer-2.2.2/汇报说明.md)。
+- **答辩后修订**：第 2 页为修改索引。第 12–16 页增加绕行封顶和[客流加权中断实验](results/dynamic_demand/weighted_ablation.csv)；第 24–29 页新增[29 天回测](results/dynamic_demand/rolling_checks.csv)和[五站修正](results/dynamic_demand/station_adjustment.csv)。解压后双击 [results/flow_map.html](results/flow_map.html)，选择“换乘中断损失”查看逐小时结果。
 - [换乘消融实验](docs/换乘消融实验.md)：某站不能换乘时的失联与绕行。
 - [夜间换乘消融实验](docs/夜间换乘消融实验.md)：按班次逐步消融上车机会，比较逐线加开及 2、3、6 号线同时加开的可达性。
 - [分时客流与关键站预测](docs/分时客流与关键站预测.md)：用公开线路日报、站周边人口和设施估算全网有向 OD，比较 204 站的分时关键性。
@@ -31,6 +38,7 @@ python -m src.build_network
 python -m src.visualize_network
 python -m src.visualize_weighted_network
 python -m src.transfer_ablation
+python -m src.time_threshold
 python -m src.night_ablation
 python -m src.dynamic_demand
 python -m src.visualize_flow
@@ -49,8 +57,9 @@ python -m src.demo --od 合肥火车站 科大先研院  # 一对站在 20 种�
 ```
 - [实验代码](src/transfer_ablation.py)读取保存的图，输出单站表、多站汇总表、参数与复核摘要、两张图。默认随机序列 100 条；试跑可用 `--repeats 5 --output /path/to/output`。若图中文字显示为方框，请安装适用的中文字体（如 Microsoft YaHei 或 Noto Sans CJK SC）。
 
+- [实验一补充：统一绕行上限](src/time_threshold.py)逐对比较中断前后的最短时间，分别列出失联与仍可达但额外耗时超过上限的站点对。[四档上限对照](results/transfer_ablation/time_threshold.csv) · [单站中断额外超过 60 分钟的路线](results/transfer_ablation/long_detours.csv)。
 - [夜间实验代码](src/night_ablation.py)用[逐班逐站时刻](data/night_trips.csv)与[逐站末班校对表](data/night_last_departures.csv)计算最晚首程、逐线加班结果和[三线组合曲线](results/night_ablation/three_line_reachability.csv)。不使用客流。
-- [客流实验代码](src/dynamic_demand.py)读取[客流日报](data/line_ridership.csv)和[地理及历史输入](data/dynamic_demand/)，输出[分时 OD、区间负荷和动态名次](results/dynamic_demand/)。分时数据是估算，并非刷卡记录。
+- [客流实验代码](src/dynamic_demand.py)联合[客流加权中断代码](src/weighted_ablation.py)读取分钟图、[客流日报](data/line_ridership.csv)和[地理及历史输入](data/dynamic_demand/)，输出[分时 OD、区间负荷和动态名次](results/dynamic_demand/)。分时数据是估算，并非刷卡记录。
 - [分时互动图](src/visualize_flow.py)只读上述结果与示意坐标，写一个可拖时间的离线 HTML；不重算模型。
 
 原 1–8 号线、等效站数的 B/C 代码和交付文件可在 Git `b0f0b0b` 查阅。[原研究计划书](docs/合肥轨道交通研究计划书.pdf)和[早期末班车预研摘录](docs/last-train/)仅供追溯。

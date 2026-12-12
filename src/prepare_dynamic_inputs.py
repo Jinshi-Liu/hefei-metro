@@ -187,7 +187,7 @@ def historical_rows(path):
     rows = []
     # 仅存所用训练窗口。节日及调休由预测脚本排除，保留在原始摘录表中便于查核。
     for r in records:
-        if date(2026, 9, 1) <= date.fromisoformat(r["date"]) <= date(2026, 11, 4):
+        if date(2026, 7, 1) <= date.fromisoformat(r["date"]) <= date(2026, 11, 4):
             rows.append({"service_date": r["date"], "network_10k": r["total"],
                          **{str(i): r.get(f"line{i}", "") for i in range(1, 9)}})
     if len(rows) < 50:

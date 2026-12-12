@@ -1,4 +1,14 @@
 period,station,mean_daily_entries,source_url
+2023-04-28/2023-05-03,合肥南站,68400,https://api.app.anhuinews.com/pc/content/6839357.html
+2023-04-28/2023-05-03,合肥火车站,52500,https://api.app.anhuinews.com/pc/content/6839357.html
+2023-04-28/2023-05-03,三里庵,32300,https://api.app.anhuinews.com/pc/content/6839357.html
+2023-04-28/2023-05-03,四牌楼,28600,https://api.app.anhuinews.com/pc/content/6839357.html
+2023-04-28/2023-05-03,大东门,28200,https://api.app.anhuinews.com/pc/content/6839357.html
+2023-09-28/2023-10-06,合肥南站,54000,https://www.cnr.cn/ah/ppahah/20231008/t20231008_526443796.shtml
+2023-09-28/2023-10-06,合肥火车站,39800,https://www.cnr.cn/ah/ppahah/20231008/t20231008_526443796.shtml
+2023-09-28/2023-10-06,三里庵,25900,https://www.cnr.cn/ah/ppahah/20231008/t20231008_526443796.shtml
+2023-09-28/2023-10-06,四牌楼,24000,https://www.cnr.cn/ah/ppahah/20231008/t20231008_526443796.shtml
+2023-09-28/2023-10-06,大东门,22100,https://www.cnr.cn/ah/ppahah/20231008/t20231008_526443796.shtml
 2025-09-30/2025-10-08,合肥南站,65800,https://api.app.anhuinews.com/pc/content/8834851.html
 2025-09-30/2025-10-08,合肥火车站,39300,https://api.app.anhuinews.com/pc/content/8834851.html
 2025-09-30/2025-10-08,四牌楼,27900,https://api.app.anhuinews.com/pc/content/8834851.html

@@ -25,9 +25,19 @@
   "directed_running_edges": 432,
   "ordered_od_per_hour": 41412,
   "forecast_line_boardings": 2104140.392038794,
-  "estimated_unique_trips": 1146306.282939162,
-  "estimated_entries_to_boardings": 0.5447860262919318,
+  "estimated_unique_trips": 1181417.8364373592,
+  "estimated_entries_to_boardings": 0.5614729135505221,
   "year_2025_entries_to_boardings": 0.5954659785919292,
+  "history_days": 127,
+  "rolling_days": 29,
+  "rolling_errors": {
+    "model_ape": 2.5788478911624835,
+    "model_line_mape": 3.8914122762992145,
+    "carry_ape": 4.216471021392406,
+    "carry_line_mape": 5.056594288251742,
+    "last_week_ape": 2.0539822956319034,
+    "last_week_line_mape": 3.495358895520552
+  },
   "forecast_training_pairs": [
     [
       "2026-09-07",
@@ -91,35 +101,50 @@
     ]
   },
   "criterion_weights": {
-    "degree": 0.15873835204027142,
-    "betweenness": 0.32605013769222946,
-    "closeness": 0.12139753564734737,
-    "ppi": 0.3938139746201517
+    "degree": 0.1516809701934163,
+    "betweenness": 0.3115542059067591,
+    "closeness": 0.11600029702593857,
+    "ppi": 0.42076452687388605
   },
   "reference_holiday": [
     {
       "station": "合肥南站",
-      "holiday_entries": 65800,
-      "forecast_workday_entry_rank": 113
+      "holiday_median": 65800.0,
+      "baseline_entries": 4947.53079079307,
+      "forecast_entries": 35373.76539539968,
+      "baseline_rank": 113,
+      "forecast_workday_entry_rank": 1
     },
     {
       "station": "合肥火车站",
-      "holiday_entries": 39300,
-      "forecast_workday_entry_rank": 30
-    },
-    {
-      "station": "四牌楼",
-      "holiday_entries": 27900,
-      "forecast_workday_entry_rank": 4
-    },
-    {
-      "station": "大东门",
-      "holiday_entries": 25600,
-      "forecast_workday_entry_rank": 78
+      "holiday_median": 39800.0,
+      "baseline_entries": 8553.21659124298,
+      "forecast_entries": 24176.608295621525,
+      "baseline_rank": 30,
+      "forecast_workday_entry_rank": 2
     },
     {
       "station": "三里庵",
-      "holiday_entries": 25500,
+      "holiday_median": 25900.0,
+      "baseline_entries": 12324.380863179831,
+      "forecast_entries": 19112.19043158994,
+      "baseline_rank": 5,
+      "forecast_workday_entry_rank": 4
+    },
+    {
+      "station": "四牌楼",
+      "holiday_median": 27900.0,
+      "baseline_entries": 13663.806385664357,
+      "forecast_entries": 20781.903192832207,
+      "baseline_rank": 4,
+      "forecast_workday_entry_rank": 3
+    },
+    {
+      "station": "大东门",
+      "holiday_median": 25600.0,
+      "baseline_entries": 6157.3669377825845,
+      "forecast_entries": 15878.683468891324,
+      "baseline_rank": 78,
       "forecast_workday_entry_rank": 5
     }
   ],
@@ -129,8 +154,8 @@
         "合肥南站",
         "西七里塘",
         "洪岗",
-        "东七里",
-        "市第三医院"
+        "市第三医院",
+        "三孝口"
       ],
       "strongest_edge": {
         "edge_id": "E154",
@@ -141,17 +166,17 @@
         "to_station": "四牌楼",
         "minutes": 2,
         "straight_km": 1.0709,
-        "estimated_load": 9407.649558889636
+        "estimated_load": 9643.464650775812
       },
-      "trip_count": 134834.56705180524
+      "trip_count": 138965.93742099733
     },
     "12:00": {
       "top5": [
         "合肥南站",
         "西七里塘",
         "洪岗",
-        "东七里",
-        "市第三医院"
+        "市第三医院",
+        "三孝口"
       ],
       "strongest_edge": {
         "edge_id": "E139",
@@ -162,17 +187,17 @@
         "to_station": "三孝口",
         "minutes": 2,
         "straight_km": 1.3559,
-        "estimated_load": 3951.3891763476463
+        "estimated_load": 4027.4864774414837
       },
-      "trip_count": 62244.63648546736
+      "trip_count": 64150.81504165834
     },
     "18:00": {
       "top5": [
         "合肥南站",
         "西七里塘",
         "洪岗",
-        "东七里",
-        "市第三医院"
+        "市第三医院",
+        "三孝口"
       ],
       "strongest_edge": {
         "edge_id": "E140",
@@ -183,9 +208,9 @@
         "to_station": "大东门",
         "minutes": 2,
         "straight_km": 1.0709,
-        "estimated_load": 8598.197255619387
+        "estimated_load": 8834.400289846328
       },
-      "trip_count": 124500.31036371886
+      "trip_count": 128314.52771405436
     }
   }
 }

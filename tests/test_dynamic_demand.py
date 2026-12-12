@@ -35,6 +35,38 @@ class DynamicDemandTests(unittest.TestCase):
         self.assertEqual(held["actual_boardings"], 2084200.)
         self.assertLess(abs(held["error_total_pct"]), abs(held["carry_error_total_pct"]))
 
+    def test_rolling_uses_only_pre_anchor_training(self):
+        history = model.read_history(model.INPUT / "ridership_history.csv", model.LINES[:-1])
+        self.assertEqual(len(history), 127)
+        checks = model.rolling_checks(history)
+        self.assertEqual(len(checks), 29)
+        for row in checks:
+            self.assertLess(row["training_last"], row["anchor"])
+            self.assertLess(row["anchor"], row["target"])
+            self.assertIn(row["samples"], [4, 5, 6])
+        self.assertAlmostEqual(np.mean([r["model_ape"] for r in checks]), 2.578848, places=5)
+
+    def test_station_targets_and_network_loss(self):
+        with np.load(model.OUT / "time_network.npz") as data:
+            names = data["stations"].tolist()
+            trips = data["od_trips"].astype(float)
+        for r in model.read_rows(model.OUT / "station_adjustment.csv"):
+            expected = (float(r["baseline_entries"]) + float(r["holiday_median"])) / 2
+            self.assertAlmostEqual(trips[:, names.index(r["station"]), :].sum(), expected, delta=.01)
+        rows = model.read_rows(model.OUT / "weighted_ablation.csv")
+        self.assertEqual(len(rows), 9*19*20)
+        for station in {r["station"] for r in rows}:
+            group = [r for r in rows if r["scenario"] == "base" and r["station"] == station]
+            daily = next(r for r in group if r["hour"] == "day")
+            hourly = [r for r in group if r["hour"] != "day"]
+            self.assertAlmostEqual(float(daily["weighted_min"]),
+                np.average([float(r["weighted_min"]) for r in hourly], weights=trips.sum(axis=(1,2))), places=6)
+            self.assertTrue(0 <= float(daily["affected_pct"]) <= 100)
+            if station == "合肥西站":
+                self.assertAlmostEqual(float(daily["weighted_min"]), float(daily["affected_pct"])*.6)
+                self.assertAlmostEqual(float(daily["equal_min"]), 60*1746/20706)
+        self.assertEqual({r["station"] for r in rows if r["hour"] == "day" and r["rank"] == "1"}, {"西七里塘"})
+
     def test_export_preserves_all_stations_and_directional_flows(self):
         with np.load(model.OUT / "time_network.npz") as file:
             od, cost, loads = file["od_trips"], file["cost_minutes"], file["edge_load"]

@@ -1,6 +1,5 @@
 """从仓库的边表和结果表制图，不读取其他演示文稿。"""
 import csv
-import json
 from pathlib import Path
 
 import matplotlib
@@ -137,27 +136,28 @@ def simultaneous():
 
 
 def detour():
-    """显示介数顺序的全程走势，并标出固定样本复核所用的一步。"""
-    base = "results/transfer_ablation"
-    cohort = json.loads((ROOT / base / "summary.json").read_text(encoding="utf-8"))["fixed_cohort"]
-    series = sorted((r for r in rows(base + "/multi_station.csv") if r["strategy"] == cohort["strategy"]),
-                    key=lambda r: int(r["k"]))
+    """对照原可达组均值与固定分母、逐对封顶的损失。"""
+    series = [r for r in rows("results/transfer_ablation/time_threshold.csv")
+              if r["strategy"] == "betweenness" and int(r["limit_min"]) == 60]
     x = [int(r["k"]) for r in series]
-    y = [float(r["mean_added_min_reachable_mean"]) for r in series]
-    k0, k1 = cohort["before_k"], cohort["after_k"]
-    a, b = y[x.index(k0)], y[x.index(k1)]
-    fig, ax = plt.subplots(figsize=(5.95, 3.75))
-    fig.subplots_adjust(left=.14, right=.96, top=.93, bottom=.20)
+    y = [float(r["mean_capped_min"]) for r in series]
+    original = [float(r["mean_added_reachable_min"]) for r in series]
+    k = next(int(r["k"]) for r in series if r["station"] == "方庙")
+    fig, ax = plt.subplots(figsize=(6.25, 3.82))
+    fig.subplots_adjust(left=.125, right=.96, top=.965, bottom=.20)
     ax.grid(axis="y", color=GRID, lw=.7)
-    ax.axvspan(k0, k1, color="#F6E5DF", zorder=0)
-    ax.plot(x, y, color=TEAL, lw=2.4)
-    ax.plot([k0, k1], [a, b], "o-", color=RUST, lw=2.8, ms=6)
-    for k, val, offset in [(k0, a, (-33, 8)), (k1, b, (6, 6))]:
-        ax.annotate(f"{val:.2f}", (k, val), xytext=offset, textcoords="offset points",
+    ax.axvspan(k-1, k, color="#F6E5DF", zorder=0)
+    ax.plot(x, y, "o-", color=TEAL, lw=2.4, ms=4, label="全体站对，60 分钟封顶")
+    ax.plot(x, original, "--", color=SLATE, lw=1.9, label="原分析：仅仍可达站对")
+    ax.legend(loc="upper left", frameon=False, fontsize=12, handlelength=1.6)
+    ax.plot(x[k-1:k+1], y[k-1:k+1], "o-", color=RUST, lw=2.8, ms=6)
+    for i, offset in [(k-1, (9, -7)), (k, (-52, 4))]:
+        ax.annotate(f"{y[i]:.2f}", (i, y[i]), xytext=offset, textcoords="offset points",
                     color=RUST, fontsize=14, weight="bold",
                     path_effects=[patheffects.withStroke(linewidth=3, foreground="white")])
-    ax.set(xlim=(0, max(x)), ylim=(0, max(y)*1.22), xticks=[0, 5, 10, 15, 20],
-           xlabel="不能换乘的站数（按原始介数顺序）", ylabel="仍可达 OD 平均额外分钟")
+    ax.set(xlim=(0, max(x)), ylim=(0, 55), yticks=range(0, 51, 10),
+           xticks=[0, 5, 10, k, 15, 20], xlabel="停止换乘的站数（按原始介数顺序）",
+           ylabel="平均时间损失（分钟）")
     save(fig, "detour")
 
 
@@ -240,6 +240,29 @@ def night_three_lines():
     save(fig, "night-three-lines")
 
 
+def weighted_comparison():
+    """在相同的 60 分钟损失上限下比较不同客流假设。"""
+    table = rows("results/dynamic_demand/weighted_ablation.csv")
+    daily = {(r["scenario"], r["station"]): float(r["weighted_min"]) for r in table if r["hour"] == "day"}
+    options = [("no_station_adjustment", "不修正"), ("weak_station", "25% 修正"),
+               ("base", "50% 修正"), ("strong_station", "75% 修正"),
+               ("observed_nov23", "23 日实报"), ("shorter_trips", "短途偏好"),
+               ("longer_trips", "长途偏好"), ("half_commute_tilt", "潮汐减半"),
+               ("weaker_poi", "设施降权")]
+    fig, ax = plt.subplots(figsize=(6.5, 4.05))
+    fig.subplots_adjust(left=.235, right=.95, bottom=.20, top=.86)
+    y = np.arange(len(options))
+    ax.axhspan(1.5, 2.5, color="#E7F2F8")
+    for station, color, marker in [("西七里塘", TEAL, "o"), ("合肥西站", RUST, "s"), ("合肥南站", BLUE, "^")]:
+        ax.scatter([daily[k, station] for k, _ in options], y, s=45, color=color, marker=marker, label=station)
+    ax.set(yticks=y, yticklabels=[label for _, label in options], ylim=(8.6,-.6),
+           xlim=(.5,1.025), xlabel="全网每趟平均损失（分钟）")
+    ax.grid(axis="x", color=GRID, lw=.7)
+    ax.legend(loc="lower center", bbox_to_anchor=(.46, 1.0), ncol=3, frameon=False,
+              columnspacing=.8, handlelength=1, fontsize=12)
+    save(fig, "weighted-comparison")
+
+
 def dynamic_ranking():
     table = rows("results/dynamic_demand/station_ranks.csv")
     hours = sorted({r["hour"] for r in table})
@@ -293,4 +316,5 @@ if __name__ == "__main__":
     night()
     gains()
     night_three_lines()
+    weighted_comparison()
     dynamic_ranking()

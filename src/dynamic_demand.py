@@ -9,7 +9,7 @@ from pathlib import Path
 
 import networkx as nx
 import numpy as np
-from scipy.optimize import root
+from scipy.optimize import least_squares
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import dijkstra
 from scipy.stats import rankdata
@@ -44,23 +44,47 @@ def read_history(path, lines):
     return table
 
 
+def eligible(d):
+    # 两端均避开节假日和调休窗口。
+    return d.weekday() < 5 and not date(2026, 9, 23) <= d <= date(2026, 10, 11)
+
+
 def seasonal_forecast(history, anchor, target, volumes):
     """用相同星期组合的历史比例中位数，转换最近可用工作日实报。S1 沿用实报。"""
     lag = target - anchor
     if lag <= timedelta(0) or target.weekday() > 4 or anchor.weekday() > 4:
         raise ValueError("预测须从较早工作日到较晚工作日")
 
-    def eligible(d):
-        # 9 月下旬至国庆调休不参与普通工作日校准。
-        return d.weekday() < 5 and not date(2026, 9, 23) <= d <= date(2026, 10, 11)
-
     pairs = [(d, d + lag) for d in sorted(history)
              if d.weekday() == anchor.weekday() and eligible(d) and eligible(d + lag)
-             and d + lag < anchor and d + lag in history]
+             and d + lag < anchor and d + lag in history][-6:]
     if len(pairs) < 4:
         raise ValueError("同星期历史样本不足")
     ratios = np.r_[np.median([history[b] / history[a] for a, b in pairs], axis=0), 1.]
     return volumes * ratios, pairs, ratios
+
+
+def rolling_checks(history):
+    """同一批日期比较两天预测和两种基线；上周同期也要求普通工作日。"""
+    rows = []
+    for target in sorted(history):
+        anchor, last = target - timedelta(days=2), target - timedelta(days=7)
+        if not all(d in history and eligible(d) for d in (target, anchor, last)):
+            continue
+        try:
+            pred, pairs, _ = seasonal_forecast(history, anchor, target, np.r_[history[anchor], 0.])
+        except ValueError:
+            continue  # 历史尚未累积四组同星期样本
+        actual = history[target]
+        values = {"model": pred[:-1], "carry": history[anchor], "last_week": history[last]}
+        row = dict(anchor=str(anchor), target=str(target), training_last=str(pairs[-1][1]),
+                   samples=len(pairs), actual=actual.sum())
+        for key, q in values.items():
+            row[key] = q.sum()
+            row[key + "_ape"] = 100 * abs(q.sum()/actual.sum()-1)
+            row[key + "_line_mape"] = 100 * np.mean(abs(q/actual-1))
+        rows.append(row)
+    return rows
 
 
 @dataclass
@@ -198,14 +222,12 @@ def seed_od(cost, features, profile, decay=30., tide_scale=1., poi_share=.70):
     return np.stack(prior)
 
 
-def fit_boardings(od_prior, route_boardings, observed):
-    """对初始 OD 最小化相对熵改动，同时匹配九条线的日上车量。
-
-    每个 OD 的倍率对全天恒定；无实测站点边际，二次校准后不声称保留这些边际。
-    """
+def fit_boardings(od_prior, route_boardings, observed, *, prior_total=None):
+    """相对熵校准：同时匹配线路日量和可选站点边际；每对 OD 全天用同一倍率。"""
     patterns, groups = np.unique(route_boardings, axis=0, return_inverse=True)
     masses = np.bincount(groups, weights=od_prior.sum(axis=0))
-    total = observed.sum()
+    # 五站边际与线路客运量重叠，增加约束时维持原始需求规模。
+    total = observed.sum() if prior_total is None else prior_total
     target = observed / total
 
     def rate(x):
@@ -217,12 +239,14 @@ def fit_boardings(od_prior, route_boardings, observed):
     def jac(x):
         return patterns.T @ (rate(x)[:, None] * patterns)
 
-    fitted = root(fn, np.zeros(len(target)), jac=jac, tol=1e-10)
+    # 线路和车站数量级不同；按相对偏差求解，最后核对绝对误差。
+    fitted = least_squares(lambda x: fn(x)/target, np.zeros(len(target)),
+                           jac=lambda x: jac(x)/target[:, None], gtol=1e-12)
     if np.max(np.abs(fn(fitted.x))) > 1e-8:
-        raise ValueError("线路上车量校准未收敛")
+        raise ValueError("线路和车站约束未收敛")
     trips = od_prior * (total*np.exp(patterns[groups] @ fitted.x))
     if not np.allclose(trips.sum(axis=0) @ route_boardings, observed, atol=.05, rtol=0):
-        raise ValueError("线路上车量校准未达到数值精度")
+        raise ValueError("客流约束校准未达到数值精度")
     return trips
 
 
@@ -248,9 +272,24 @@ def topsis(values, low, width, weights):
     return worst / (worst + best)
 
 
-def predict_activity(routes, features, profile, volumes, **options):
+def predict_activity(routes, features, profile, volumes, references=None, strength=.5, **options):
     prior = seed_od(routes.cost, features, profile, **options)
-    flat = fit_boardings(prior[:, routes.od[0], routes.od[1]], routes.boardings, volumes)
+    origin, dest = routes.od
+    seed = prior[:, origin, dest]
+    flat = fit_boardings(seed, routes.boardings, volumes)
+    if references and strength:
+        # 公开样本为假期日均进站。仅部分采纳它与原模型的差额；到达侧假设同幅增量。
+        # 同时满足九线总量，避免直接放大枢纽后重复累加。
+        index = {r["station"]: i for i, r in enumerate(features)}
+        selected = np.array([index[name] for name in references])
+        out = (origin[:, None] == selected).astype(np.int8)
+        inc = (dest[:, None] == selected).astype(np.int8)
+        daily = flat.sum(axis=0)
+        entries, exits = daily @ out, daily @ inc
+        adjustment = strength * (np.array(list(references.values())) - entries)
+        targets = np.r_[volumes, entries + adjustment, exits + adjustment]
+        flat = fit_boardings(seed, np.column_stack((routes.boardings, out, inc)), targets,
+                             prior_total=volumes.sum())
     trip = np.zeros_like(prior)
     trip[:, routes.od[0], routes.od[1]] = flat
     origins, exits = trip.sum(axis=2), trip.sum(axis=1)
@@ -314,7 +353,11 @@ def run(inputs, output):
     base = read_history(ROOT / "data/line_ridership.csv", LINES)
     q, forecast, holdout, pairs = summarize_forecast(base, history)
     routes = compile_routes(build_directed_network(), features)
-    trip, origins, exits, transfers, loads, metrics = predict_activity(routes, features, profile, q)
+    samples = defaultdict(list)
+    for row in read_rows(inputs / "holiday_station_sample.csv"):
+        samples[row["station"]].append(float(row["mean_daily_entries"]))
+    refs = {name: float(np.median(values)) for name, values in samples.items()}
+    trip, origins, exits, transfers, loads, metrics = predict_activity(routes, features, profile, q, refs)
     low, width = normalize_metrics(metrics)
     weights = entropy_weights((metrics - low) / width)
     scores = topsis(metrics, low, width, weights)
@@ -336,15 +379,29 @@ def run(inputs, output):
                              departures=round(float(origins[t, i]), 4), transfers=round(float(transfers[t, i]), 4),
                              score=round(float(scores[t, i]), 7),
                              **{k: round(float(metrics[t, i, j]), 8) for j, k in enumerate(CRITERIA)}))
+    checks = rolling_checks(history)
+    save_rows(output / "rolling_checks.csv", checks)
     save_rows(output / "line_forecast.csv", forecast)
     save_rows(output / "station_ranks.csv", full)
     save_network(output, features, hours, routes, trip, loads)
 
-    sensitivity = []
+    from .weighted_ablation import loss_profiles, weighted_rows
+    profiles = loss_profiles([f["station"] for f in features])
+    weighted, sensitivity = [], []
     focus = [hours.index(h) for h in REPORT_HOURS]
-    for label, settings in [("base", {}), ("shorter_trips", {"decay": 20}), ("longer_trips", {"decay": 40}),
-                            ("half_commute_tilt", {"tide_scale": .50}), ("weaker_poi", {"poi_share": .35})]:
-        new_metrics = metrics if not settings else predict_activity(routes, features, profile, q, **settings)[-1]
+    for label, settings in [("base", {}), ("no_station_adjustment", {"strength": 0}),
+                            ("weak_station", {"strength": .25}), ("strong_station", {"strength": .75}),
+                            ("observed_nov23", {}), ("shorter_trips", {"decay": 20}),
+                            ("longer_trips", {"decay": 40}), ("half_commute_tilt", {"tide_scale": .50}),
+                            ("weaker_poi", {"poi_share": .35})]:
+        if label == "base":
+            scenario, new_metrics = trip, metrics
+        else:
+            volume = base[ANCHOR] if label == "observed_nov23" else q
+            scenario, *_, new_metrics = predict_activity(routes, features, profile, volume, refs, **settings)
+        if label == "no_station_adjustment":
+            unadjusted = scenario.sum(axis=(0, 2))
+        weighted.extend(weighted_rows(profiles, scenario, hours, label))
         score = topsis(new_metrics, low, width, weights)
         alt = rankdata(-score, method="min", axis=1)
         for t in focus:
@@ -354,12 +411,18 @@ def run(inputs, output):
                 sensitivity.append(dict(scenario=label, hour=hours[t], station=features[i]["station"],
                                         rank=int(alt[t, i]), top5_overlap=len(ref_top.intersection(top))))
     save_rows(output / "sensitivity.csv", sensitivity)
+    save_rows(output / "weighted_ablation.csv", weighted)
     booking_station = {r["station"]: i for i, r in enumerate(features)}
     ext = read_rows(inputs / "association_2025.csv")[0]
     entry_rank = rankdata(-day_entries, method="min")
-    comparison = [dict(station=r["station"], holiday_entries=int(r["mean_daily_entries"]),
-                       forecast_workday_entry_rank=int(entry_rank[booking_station[r["station"]]]))
-                  for r in read_rows(inputs / "holiday_station_sample.csv")]
+    before_rank = rankdata(-unadjusted, method="min")
+    comparison = []
+    for name, reference in refs.items():
+        i = booking_station[name]
+        comparison.append(dict(station=name, holiday_median=reference, baseline_entries=float(unadjusted[i]),
+                               forecast_entries=float(day_entries[i]), baseline_rank=int(before_rank[i]),
+                               forecast_workday_entry_rank=int(entry_rank[i])))
+    save_rows(output / "station_adjustment.csv", comparison)
     by_hour = {}
     for t in focus:
         e = int(loads[t].argmax())
@@ -372,6 +435,9 @@ def run(inputs, output):
                   estimated_unique_trips=float(trip.sum()),
                   estimated_entries_to_boardings=float(trip.sum()/q.sum()),
                   year_2025_entries_to_boardings=float(ext["entries_10k"])/float(ext["network_boardings_10k"]),
+                  history_days=len(history), rolling_days=len(checks),
+                  rolling_errors={k: float(np.mean([r[k] for r in checks])) for k in checks[0]
+                                  if k.endswith(("_ape", "_mape"))},
                   forecast_training_pairs=[[str(a), str(b)] for a, b in pairs], holdout=holdout,
                   criterion_weights=dict(zip(CRITERIA, map(float, weights))),
                   reference_holiday=comparison, report_hours=by_hour)

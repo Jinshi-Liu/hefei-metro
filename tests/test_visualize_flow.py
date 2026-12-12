@@ -35,6 +35,13 @@ class FlowMapTests(unittest.TestCase):
             self.assertEqual(sorted(rank[:, hour]), list(range(1, STATIONS + 1)))
         self.assertTrue((np.array(self.data["load"]) >= 0).all())
 
+    def test_weighted_panel(self):
+        d = self.data
+        self.assertEqual(len(d["references"]), 5)
+        self.assertEqual(np.count_nonzero(np.array(d["loss"]) > 0), 20*HOURS)
+        self.assertEqual(d["stations"][np.argmax(np.array(d["loss"])[:,2])]["name"], "西七里塘")
+        self.assertIn('data-metric="loss"', render(d))
+
     def test_figures_are_self_contained_and_escaped(self):
         html = render(self.data)
         self.assertIn("<!doctype html>", html)
